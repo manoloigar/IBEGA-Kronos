@@ -1,0 +1,19 @@
+{
+  "name": "ibega-kronos",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w @kronos/domain",
+    "db:up": "node scripts/db-up.mjs",
+    "dev": "node scripts/dev.mjs",
+    "test": "npm run build -w @kronos/domain && node --test packages/domain/dist/index.test.js packages/domain/dist/hash.test.js",
+    "verify": "node scripts/verify-punch.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "16.16.0-beta.19",
+    "pg": "^8.16.3"
+  }
+}

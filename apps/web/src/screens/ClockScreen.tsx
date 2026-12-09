@@ -11,7 +11,7 @@ import {
   summarizeShift,
   zonedDay,
 } from "@kronos/domain";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, acceptAgreement, fetchSession } from "../api";
 import { Brand } from "../Brand";
 import { OutboxItem, enqueue, flushOutbox, listOutbox, removeOutbox } from "../queue";
@@ -34,6 +34,8 @@ const journeyLabel: Record<JourneyType, string> = {
   nocturna: "Nocturna · 7 h ordinarias",
   mixta: "Mixta · 7.5 h ordinarias",
 };
+
+const agreementBody = AGREEMENT_TEXT.trim().split(/\n\s*\n/).slice(1);
 
 type ShownEvent = {
   id: string;
@@ -104,6 +106,7 @@ export function ClockScreen({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   async function reload() {
     const [nextSession, queued] = await Promise.all([
@@ -139,6 +142,16 @@ export function ClockScreen({
       window.removeEventListener("offline", onNetwork);
     };
   }, [token, onLogout]);
+
+  useEffect(() => {
+    if (!showAgreement) return;
+    dialogRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowAgreement(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showAgreement]);
 
   useEffect(() => {
     if (!online) return;
@@ -246,8 +259,12 @@ export function ClockScreen({
     return (
       <main className="shell shell-center">
         <Brand />
-        <h1>Cargando registro…</h1>
-        {error ? <p className="banner bad">{error}</p> : null}
+        <p className="lede">Cargando registro…</p>
+        {error ? (
+          <p className="banner bad" role="alert">
+            {error}
+          </p>
+        ) : null}
       </main>
     );
   }
@@ -261,19 +278,18 @@ export function ClockScreen({
 
   return (
     <main className="shell">
-      <header className="top">
+      <header className="mast">
+        <Brand compact />
         <button className="text" type="button" onClick={onLogout}>
           Salir
         </button>
       </header>
-      <Brand />
       <p className={online ? "status" : "status offline"}>
-        {online
-          ? outbox.length
-            ? "Pendiente de sincronizar"
-            : "En línea"
-          : "Sin conexión. El checado se guarda en este dispositivo."}
+        <span>
+          {online ? (outbox.length ? "Pendiente de sincronizar" : "En línea") : "Sin conexión"}
+        </span>
       </p>
+      {!online ? <p className="status-note">El checado se guarda en este dispositivo.</p> : null}
       <h1 className="person">{session.person.fullName}</h1>
       <p className="meta">{formatDay(now.toISOString(), session.workplace.timeZone)}</p>
       <p className="clock">{formatWhen(now.toISOString(), session.workplace.timeZone)}</p>
@@ -292,7 +308,11 @@ export function ClockScreen({
       {!session.chainIntact ? (
         <p className="banner bad">La cadena de integridad no coincide. Avisa a RH.</p>
       ) : null}
-      {error ? <p className="banner bad">{error}</p> : null}
+      {error ? (
+        <p className="banner bad" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <section className="card">
         <dl>
@@ -312,19 +332,24 @@ export function ClockScreen({
             <div>
               <dt>Folio</dt>
               <dd>
-                {view.latest.folio}
-                {view.latest.pending ? " · pendiente de sincronizar" : ""}
-                {view.latest.hashShort ? ` · ${view.latest.hashShort}` : ""}
+                <span className="folio">{view.latest.folio}</span>
+                {view.latest.pending ? <span className="tag">Pendiente</span> : null}
+                {view.latest.hashShort ? <span className="hash">{view.latest.hashShort}</span> : null}
               </dd>
             </div>
           ) : null}
         </dl>
         {view.summary && view.summary.workMs > 0 ? (
           <div className="hours">
-            <p>Total real: {formatDuration(view.summary.workMs)}{view.summary.open ? " en curso" : ""}</p>
+            <p className="hours-label">Total real</p>
+            <p className="hours-value">
+              <span>{formatDuration(view.summary.workMs)}</span>
+              {view.summary.open ? <span className="hours-open">en curso</span> : null}
+            </p>
             {view.summary.extraMs > 0 ? (
-              <p>
-                {formatDuration(view.summary.ordinaryMs)} ordinarias + {formatDuration(view.summary.extraMs)} extra
+              <p className="hours-split">
+                <span>{formatDuration(view.summary.ordinaryMs)} ordinarias</span>
+                <span>{formatDuration(view.summary.extraMs)} extra</span>
               </p>
             ) : null}
             {outbox.some((item) => item.status === "pending") ? (
@@ -355,15 +380,21 @@ export function ClockScreen({
         {session.chainIntact ? <p className="quiet">Integridad del registro verificada.</p> : null}
       </section>
 
-      <section>
+      <section className="history">
         <h2 className="section-label">Movimientos</h2>
         {view.merged.length === 0 ? <p className="empty">Todavía no hay checados hoy.</p> : null}
         <ul className="log">
           {view.merged.map((event) => (
             <li key={event.id}>
-              <span>{typeLabel[event.type]}</span>
-              <span>{formatWhen(event.serverTime ?? event.at, session.workplace.timeZone)}</span>
-              <span>{event.pending ? "Pendiente" : event.folio}</span>
+              <span className="log-main">
+                <span>{typeLabel[event.type]}</span>
+                <span className={event.pending ? "tag" : "hash"}>
+                  {event.pending ? "Pendiente" : event.folio}
+                </span>
+              </span>
+              <time dateTime={event.serverTime ?? event.at}>
+                {formatWhen(event.serverTime ?? event.at, session.workplace.timeZone)}
+              </time>
             </li>
           ))}
         </ul>
@@ -381,16 +412,31 @@ export function ClockScreen({
       </p>
 
       {showAgreement ? (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="acuerdo-titulo">
-          <div className="card">
-            <h2 id="acuerdo-titulo">Acuerdo de registro · {AGREEMENT_VERSION}</h2>
-            <pre>{AGREEMENT_TEXT}</pre>
-            <button className="primary" type="button" disabled={busy} onClick={() => void onAccept()}>
-              Aceptar acuerdo
-            </button>
-            <button className="secondary" type="button" onClick={() => setShowAgreement(false)}>
-              Cerrar
-            </button>
+        <div className="modal" onMouseDown={() => setShowAgreement(false)}>
+          <div
+            className="sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="acuerdo-titulo"
+            tabIndex={-1}
+            ref={dialogRef}
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <h2 id="acuerdo-titulo">Acuerdo de registro</h2>
+            <p className="meta sheet-version">Versión {AGREEMENT_VERSION}</p>
+            <div className="sheet-body">
+              {agreementBody.map((paragraph) => (
+                <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+              ))}
+            </div>
+            <div className="sheet-actions">
+              <button className="primary" type="button" disabled={busy} onClick={() => void onAccept()}>
+                Aceptar acuerdo
+              </button>
+              <button className="secondary" type="button" onClick={() => setShowAgreement(false)}>
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       ) : null}

@@ -28,7 +28,7 @@ export function LoginScreen({ onToken }: { onToken: (token: string) => void }) {
   return (
     <main className="shell shell-center">
       <Brand />
-      <h1>Registro de jornada</h1>
+      <h1 className="title">Registro de jornada</h1>
       <p className="lede">Se registra la hora real de este dispositivo.</p>
       <form className="card" onSubmit={onSubmit}>
         <label>
@@ -51,14 +51,21 @@ export function LoginScreen({ onToken }: { onToken: (token: string) => void }) {
             required
           />
         </label>
-        {error ? <p className="banner warn">{error}</p> : null}
+        {error ? (
+          <p className="banner warn" role="alert">
+            {error}
+          </p>
+        ) : null}
         <button className="primary" type="submit" disabled={busy}>
           {busy ? "Entrando…" : "Entrar"}
         </button>
+        <p className="demo">
+          <span>Persona de ejemplo</span>
+          <span>
+            <strong>ANA-001</strong> · PIN <strong>1234</strong>
+          </span>
+        </p>
       </form>
-      <p className="hint">
-        Persona de ejemplo: <strong>ANA-001</strong> · PIN <strong>1234</strong>
-      </p>
     </main>
   );
 }

@@ -36,7 +36,7 @@ The web app proxies `/api` to `http://localhost:3000` in development.
 
 ## Built with
 
-Built by Manolo Garcia (IBEGA) with AI-assisted development in Cursor and Grok. The application itself does not depend on an LLM API. Kronos does **not** call the Grok or xAI API.
+Built by Manuel Iberri (IBEGA) with AI-assisted development in Cursor and Grok.  
 
 The first commit on `main` is co-authored with Cursor. An open pull request ([#1](https://github.com/manoloigar/IBEGA-Kronos/pull/1), branch `cursor/polish-clock-ui-df40`) polishes the punch-clock UI for narrow phones; it is not merged into `main` yet.
 

@@ -12,7 +12,6 @@ import {
   SKEW_ALERT_MS,
   TimeEventDto,
   folioFromId,
-  isAppRole,
   isEventType,
   isJourneyType,
   nextState,
@@ -49,7 +48,6 @@ type RelationContext = {
   company_id: string;
   journey_type: string;
   break_is_effective_time: boolean;
-  role: string;
   breaks_enabled: boolean;
   person_id: string;
   full_name: string;
@@ -229,9 +227,6 @@ export class EventsService {
     if (!isJourneyType(context.journey_type)) {
       throw new Error("Tipo de jornada desconocido.");
     }
-    if (!isAppRole(context.role)) {
-      throw new Error("Rol desconocido.");
-    }
 
     return {
       person: {
@@ -253,7 +248,6 @@ export class EventsService {
         journeyType: context.journey_type,
         breakIsEffectiveTime: context.break_is_effective_time,
         agreementAccepted: agreement.rows[0]?.version === AGREEMENT_VERSION,
-        role: context.role,
       },
       state,
       chainIntact,
@@ -350,7 +344,7 @@ export class EventsService {
 
   private async context(relationId: string): Promise<RelationContext> {
     const result = await this.db.query<RelationContext>(
-      `SELECT r.id AS relation_id, r.company_id, r.journey_type, r.break_is_effective_time, r.role,
+      `SELECT r.id AS relation_id, r.company_id, r.journey_type, r.break_is_effective_time,
               c.breaks_enabled, c.legal_name,
               p.id AS person_id, p.full_name, p.employee_code,
               w.id AS workplace_id, w.name AS workplace_name, w.time_zone

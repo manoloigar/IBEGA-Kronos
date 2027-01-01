@@ -62,7 +62,7 @@ export function LoginScreen({ onToken }: { onToken: (token: string) => void }) {
         <p className="demo">
           <span>Persona de ejemplo</span>
           <span>
-            <strong>ANA-001</strong> · PIN <strong>1234</strong>. Para publicar reglas: <strong>RH-001</strong>
+            <strong>ANA-001</strong> · PIN <strong>1234</strong>
           </span>
         </p>
       </form>

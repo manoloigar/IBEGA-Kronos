@@ -30,19 +30,9 @@ CREATE TABLE IF NOT EXISTS employment_relations (
   workplace_id uuid NOT NULL REFERENCES workplaces (id),
   journey_type text NOT NULL CHECK (journey_type IN ('diurna', 'nocturna', 'mixta')),
   break_is_effective_time boolean NOT NULL DEFAULT false,
-  role text NOT NULL DEFAULT 'trabajadora' CHECK (role IN ('trabajadora', 'supervisor', 'rh')),
   status text NOT NULL DEFAULT 'activa' CHECK (status IN ('activa', 'baja')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
-
-ALTER TABLE employment_relations
-  ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'trabajadora';
-
-ALTER TABLE employment_relations
-  DROP CONSTRAINT IF EXISTS employment_relations_role_check;
-ALTER TABLE employment_relations
-  ADD CONSTRAINT employment_relations_role_check
-  CHECK (role IN ('trabajadora', 'supervisor', 'rh'));
 
 CREATE TABLE IF NOT EXISTS registration_agreements (
   id uuid PRIMARY KEY,

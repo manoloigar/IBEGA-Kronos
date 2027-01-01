@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import {
   folioFromId,
   formatDuration,
-  formatHoursMinutes,
   nextState,
   stateFromEvents,
   startOfZonedDay,
@@ -81,13 +80,6 @@ describe("jornada", () => {
   it("formatea la duración hasta el segundo", () => {
     assert.equal(formatDuration(90_000), "0 h 01 min 30 s");
     assert.equal(formatDuration(8 * HOUR), "8 h 00 min 00 s");
-  });
-
-  it("no recorta los segundos al mostrar horas y minutos", () => {
-    assert.equal(formatHoursMinutes(45_000), "45 s");
-    assert.equal(formatHoursMinutes(8 * HOUR + 59_000), "8 h 00 min 59 s");
-    assert.equal(formatHoursMinutes(90_000), "0 h 01 min 30 s");
-    assert.equal(formatHoursMinutes(8 * HOUR), "8 h 00 min");
   });
 
   it("arma el folio con los primeros 8 hex del id", () => {

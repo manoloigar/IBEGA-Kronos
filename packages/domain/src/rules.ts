@@ -153,14 +153,10 @@ export function summarizeWeek(
     ...classifyDay(day.workMs, day.journey, rules),
   }));
   const workMs = classified.reduce((sum, day) => sum + day.workMs, 0);
-  const dailyOrdinaryMs = classified.reduce((sum, day) => sum + day.ordinaryMs, 0);
-  const dailyExtraMs = classified.reduce((sum, day) => sum + day.extraMs, 0);
+  const ordinaryMs = classified.reduce((sum, day) => sum + day.ordinaryMs, 0);
+  const extraMs = classified.reduce((sum, day) => sum + day.extraMs, 0);
   const weeklyOrdinaryCapMs = rules.topeSemanalHoras * HOUR_MS;
   const weeklyExtraCapMs = rules.extraSemanalHoras * HOUR_MS;
-  // Lo que cabe en cada jornada ordinaria, pero pasa del tope semanal, también es extra.
-  const weeklyOverflowMs = Math.max(0, dailyOrdinaryMs - weeklyOrdinaryCapMs);
-  const ordinaryMs = dailyOrdinaryMs - weeklyOverflowMs;
-  const extraMs = dailyExtraMs + weeklyOverflowMs;
   const extraDays = classified.filter((day) => day.extraMs > 0).length;
   const alertAt = (rules.alertaTopeSemanalPct / 100) * weeklyOrdinaryCapMs;
   return {
@@ -169,86 +165,13 @@ export function summarizeWeek(
     extraMs,
     weeklyOrdinaryCapMs,
     weeklyExtraCapMs,
-    nearWeeklyCap: dailyOrdinaryMs >= alertAt && dailyOrdinaryMs < weeklyOrdinaryCapMs,
-    overWeeklyOrdinary: dailyOrdinaryMs > weeklyOrdinaryCapMs,
+    nearWeeklyCap: ordinaryMs >= alertAt && ordinaryMs < weeklyOrdinaryCapMs,
+    overWeeklyOrdinary: ordinaryMs > weeklyOrdinaryCapMs,
     overWeeklyExtra: extraMs > weeklyExtraCapMs,
     extraDays,
     overExtraDays: extraDays > rules.extraDiasMax,
     days: classified,
   };
-}
-
-const RULE_NUMBER_FIELDS = [
-  "jornadaDiurnaHoras",
-  "jornadaNocturnaHoras",
-  "jornadaMixtaHoras",
-  "mixtaUmbralHoras",
-  "topeSemanalHoras",
-  "extraSemanalHoras",
-  "extraDiariaHoras",
-  "extraDiasMax",
-  "extraExcedenteSemanalHoras",
-  "topeDiarioTotalHoras",
-  "descansoMinutos",
-  "alertaTopeSemanalPct",
-] as const;
-
-const RULE_TIME_FIELDS = [
-  "diurnaInicio",
-  "diurnaFin",
-  "nocturnaInicio",
-  "nocturnaFin",
-] as const;
-
-function finiteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-function clockTime(value: unknown): value is string {
-  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
-}
-
-/** Acepta solo topes finitos y posibles. Un cero o un negativo no se publica. */
-export function parseRulePayload(value: unknown): LftRulePayload | null {
-  if (!value || typeof value !== "object") return null;
-  const payload = value as Record<string, unknown>;
-  for (const field of RULE_NUMBER_FIELDS) {
-    if (!finiteNumber(payload[field])) return null;
-  }
-  for (const field of RULE_TIME_FIELDS) {
-    if (!clockTime(payload[field])) return null;
-  }
-  const rule = payload as LftRulePayload;
-  const journeyHours = [
-    rule.jornadaDiurnaHoras,
-    rule.jornadaNocturnaHoras,
-    rule.jornadaMixtaHoras,
-  ];
-  if (journeyHours.some((hours) => hours <= 0 || hours > 12)) return null;
-  if (rule.mixtaUmbralHoras <= 0 || rule.mixtaUmbralHoras > 12) return null;
-  if (rule.topeSemanalHoras <= 0 || rule.topeSemanalHoras > 48) return null;
-  if (rule.extraSemanalHoras < 0 || rule.extraSemanalHoras > 24) return null;
-  if (rule.extraDiariaHoras < 0 || rule.extraDiariaHoras > 12) return null;
-  if (!Number.isInteger(rule.extraDiasMax) || rule.extraDiasMax < 0 || rule.extraDiasMax > 7) {
-    return null;
-  }
-  if (rule.extraExcedenteSemanalHoras < 0 || rule.extraExcedenteSemanalHoras > 24) return null;
-  if (rule.topeDiarioTotalHoras <= 0 || rule.topeDiarioTotalHoras > 24) return null;
-  if (rule.topeDiarioTotalHoras < Math.max(...journeyHours)) return null;
-  if (rule.descansoMinutos < 30 || rule.descansoMinutos > 180) return null;
-  if (rule.alertaTopeSemanalPct <= 0 || rule.alertaTopeSemanalPct > 100) return null;
-  return rule;
-}
-
-export const APP_ROLES = ["trabajadora", "supervisor", "rh"] as const;
-export type AppRole = (typeof APP_ROLES)[number];
-
-export function isAppRole(value: string): value is AppRole {
-  return (APP_ROLES as readonly string[]).includes(value);
-}
-
-export function canPublishRules(role: string): boolean {
-  return role === "rh";
 }
 
 export function hoursFromMs(ms: number): number {

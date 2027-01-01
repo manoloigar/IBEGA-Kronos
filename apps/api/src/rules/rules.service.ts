@@ -1,15 +1,8 @@
-import {
-  BadRequestException,
-  ForbiddenException,
-  Injectable,
-  OnModuleInit,
-} from "@nestjs/common";
+import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import {
   LftRuleDto,
   LftRulePayload,
-  canPublishRules,
   defaultLegalVersions,
-  parseRulePayload,
   rulesInForce,
 } from "@kronos/domain";
 import { DatabaseService } from "../database/database.service";
@@ -26,6 +19,18 @@ type RuleRow = {
 function asDate(value: string | Date): string {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return String(value).slice(0, 10);
+}
+
+function isPayload(value: unknown): value is LftRulePayload {
+  if (!value || typeof value !== "object") return false;
+  const payload = value as Record<string, unknown>;
+  return (
+    typeof payload.topeSemanalHoras === "number" &&
+    typeof payload.extraSemanalHoras === "number" &&
+    typeof payload.jornadaDiurnaHoras === "number" &&
+    typeof payload.jornadaNocturnaHoras === "number" &&
+    typeof payload.jornadaMixtaHoras === "number"
+  );
 }
 
 @Injectable()
@@ -93,19 +98,11 @@ export class RulesService implements OnModuleInit {
     relationId: string,
     input: { vigenteDesde?: string; origen?: string; payload?: unknown },
   ): Promise<LftRuleDto> {
-    const actor = await this.db.query<{ role: string }>(
-      `SELECT role FROM employment_relations WHERE id = $1 AND company_id = $2 AND status = 'activa'`,
-      [relationId, companyId],
-    );
-    if (!canPublishRules(actor.rows[0]?.role ?? "")) {
-      throw new ForbiddenException("Solo RH puede publicar una versión de reglas.");
-    }
     const vigenteDesde = input.vigenteDesde ?? "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(vigenteDesde)) {
       throw new BadRequestException("La fecha de vigencia debe ser AAAA-MM-DD.");
     }
-    const payload = parseRulePayload(input.payload);
-    if (!payload) {
+    if (!isPayload(input.payload)) {
       throw new BadRequestException("El contenido de la regla no es válido.");
     }
     const origen = (input.origen ?? "").trim();
@@ -132,7 +129,7 @@ export class RulesService implements OnModuleInit {
         version,
         vigenteDesde,
         origen,
-        JSON.stringify(payload),
+        JSON.stringify(input.payload),
         relationId,
       ],
     );

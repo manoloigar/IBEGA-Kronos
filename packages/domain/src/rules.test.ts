@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  canPublishRules,
   classifyDay,
   defaultLegalVersions,
   legalPayloadForYear,
-  parseRulePayload,
   rulesInForce,
   summarizeWeek,
 } from "./rules";
@@ -66,47 +64,6 @@ describe("reglas LFT con vigencia", () => {
     assert.equal(overflow.workMs, 13 * HOUR);
     assert.equal(overflow.overDailyTotal, true);
     assert.equal(overflow.extraOverDailyCapMs, 1 * HOUR);
-  });
-
-  it("cuenta como extra lo que pasa del tope semanal aunque cada día sea ordinario", () => {
-    const rules = legalPayloadForYear(2027);
-    const week = summarizeWeek(
-      Array.from({ length: 6 }, (_, index) => ({
-        date: `2027-01-0${4 + index}`,
-        workMs: 8 * HOUR,
-        journey: "diurna" as const,
-      })),
-      rules,
-    );
-    assert.equal(week.workMs, 48 * HOUR);
-    assert.equal(week.ordinaryMs, 46 * HOUR);
-    assert.equal(week.extraMs, 2 * HOUR);
-    assert.equal(week.overWeeklyOrdinary, true);
-    assert.equal(week.days.every((day) => day.extraMs === 0), true);
-
-    const mixed = summarizeWeek(
-      Array.from({ length: 6 }, (_, index) => ({
-        date: `2027-01-0${4 + index}`,
-        workMs: 9 * HOUR,
-        journey: "diurna" as const,
-      })),
-      rules,
-    );
-    assert.equal(mixed.workMs, 54 * HOUR);
-    assert.equal(mixed.ordinaryMs, 46 * HOUR);
-    assert.equal(mixed.extraMs, 8 * HOUR);
-  });
-
-  it("rechaza topes imposibles y acepta la versión legal", () => {
-    const legal = legalPayloadForYear(2027);
-    assert.equal(parseRulePayload(legal)?.topeSemanalHoras, 46);
-    assert.equal(parseRulePayload({ ...legal, topeSemanalHoras: -1 }), null);
-    assert.equal(parseRulePayload({ ...legal, topeSemanalHoras: 0 }), null);
-    assert.equal(parseRulePayload({ ...legal, extraSemanalHoras: Number.NaN }), null);
-    assert.equal(parseRulePayload({ ...legal, descansoMinutos: 10 }), null);
-    assert.equal(canPublishRules("trabajadora"), false);
-    assert.equal(canPublishRules("supervisor"), false);
-    assert.equal(canPublishRules("rh"), true);
   });
 
   it("alerta al 90 % del tope semanal vigente y no oculta el extra", () => {

@@ -138,16 +138,13 @@ export function formatDuration(ms: number): string {
 }
 
 export function formatHoursMinutes(ms: number): string {
-  const totalSeconds = Math.max(0, Math.floor(ms / 1000));
-  if (totalSeconds > 0 && totalSeconds < 60) {
-    return `${totalSeconds} s`;
+  if (ms > 0 && ms < 60000) {
+    return `${Math.max(1, Math.floor(ms / 1000))} s`;
   }
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pad = (value: number) => String(value).padStart(2, "0");
-  if (seconds === 0) return `${hours} h ${pad(minutes)} min`;
-  return `${hours} h ${pad(minutes)} min ${pad(seconds)} s`;
+  const totalMinutes = Math.max(0, Math.floor(ms / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours} h ${String(minutes).padStart(2, "0")} min`;
 }
 
 export function folioFromId(id: string): string {
@@ -312,7 +309,6 @@ export type SessionDto = {
     journeyType: JourneyType;
     breakIsEffectiveTime: boolean;
     agreementAccepted: boolean;
-    role: import("./rules").AppRole;
   };
   state: WorkState;
   chainIntact: boolean;
@@ -370,14 +366,11 @@ export type LftRuleDto = {
 };
 
 export {
-  canPublishRules,
   classifyDay,
   defaultLegalVersions,
-  isAppRole,
   legalPayloadForYear,
   ordinaryHoursFor,
-  parseRulePayload,
   rulesInForce,
   summarizeWeek,
 } from "./rules";
-export type { AppRole, LftRulePayload, LftRuleVersion } from "./rules";
+export type { LftRulePayload, LftRuleVersion } from "./rules";

@@ -1,6 +1,6 @@
 @font-face {
   font-family: "IBEGA Type";
-  src: url("/fonts/IBEGAType.ttf") format("truetype");
+  src: url("/fonts/IBEGA-Type.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -48,7 +48,7 @@ html, body, #root {
 
 body { min-width: 0; }
 
-button, input { font: inherit; color: inherit; }
+button, input, textarea { font: inherit; color: inherit; }
 
 img, svg { max-width: 100%; }
 
@@ -57,7 +57,50 @@ img, svg { max-width: 100%; }
   color: var(--ibega-white);
 }
 
-h1, h2, p { overflow-wrap: break-word; }
+h1, h2, h3, p, span, strong, small, label, li, time, button {
+  overflow-wrap: break-word;
+}
+
+h1, h2, h3,
+.content-head h1,
+.disclosure-title,
+.kicker,
+.legal-brand,
+.nav-group,
+.nav-btn.vertical span,
+.more-item strong,
+.primary,
+.login-shell .title {
+  font-family: "IBEGA Type", Inter, "Segoe UI", sans-serif;
+  font-weight: 700;
+  font-synthesis: weight;
+  letter-spacing: 0;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+.copy,
+.disclosure-summary,
+.kv-label,
+.kv-value,
+.example-banner,
+.muted,
+.quiet-left,
+.footnote-inline {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.kicker,
+.disclosure-title,
+.content-head h1,
+.login-shell .title,
+.legal-brand {
+  min-width: 0;
+  max-width: 100%;
+}
 
 .icon { display: block; flex: 0 0 auto; }
 
@@ -159,10 +202,10 @@ h1, h2, p { overflow-wrap: break-word; }
 
 .content-head h1 {
   margin: 0;
-  font-size: 1.375rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: clamp(1.2rem, 0.95rem + 1.4vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.15;
 }
 
 .content-body { max-width: 75rem; min-width: 0; }
@@ -172,11 +215,13 @@ h1, h2, p { overflow-wrap: break-word; }
   align-items: stretch;
   justify-content: space-around;
   min-height: var(--tabbar-h);
-  padding: 0.15rem 0.2rem;
+  padding: 0.2rem 0.35rem;
   border-radius: 1.35rem;
   flex: 0 0 auto;
   position: relative;
   z-index: 6;
+  overflow: hidden;
+  isolation: isolate;
 }
 
 .nav-btn {
@@ -188,12 +233,13 @@ h1, h2, p { overflow-wrap: break-word; }
   gap: 0.15rem;
   min-height: 2.75rem;
   min-width: 0;
-  padding: 0.35rem 0.2rem;
+  padding: 0.45rem 0.2rem 0.3rem;
   background: transparent;
   border: 0;
-  border-top: 2px solid transparent;
+  border-radius: 1rem;
   color: var(--ibega-muted);
   cursor: pointer;
+  position: relative;
 }
 
 .nav-btn span {
@@ -206,7 +252,22 @@ h1, h2, p { overflow-wrap: break-word; }
 .nav-btn.active {
   color: var(--ibega-white);
   background: rgba(208, 16, 16, 0.16);
-  border-top-color: var(--ibega-red);
+}
+
+.kronos-tabbar .nav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: 0.28rem;
+  left: 22%;
+  right: 22%;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--ibega-red);
+}
+
+.kronos-tabbar .nav-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--ibega-white);
 }
 
 .nav-btn.vertical {
@@ -220,15 +281,29 @@ h1, h2, p { overflow-wrap: break-word; }
   border-left: 3px solid transparent;
 }
 
-.nav-btn.vertical span { font-size: 0.875rem; }
+.nav-btn.vertical span {
+  font-family: "IBEGA Type", Inter, "Segoe UI", sans-serif;
+  font-size: clamp(0.78rem, 0.7rem + 0.3vw, 0.9rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: normal;
+}
 
-.nav-btn.vertical.active { border-left-color: var(--ibega-red); }
+.nav-btn.vertical.active {
+  border-left: 3px solid var(--ibega-red);
+  border-radius: 0;
+}
 
 .more-sheet {
   position: relative;
   z-index: 5;
   border-radius: 1.25rem;
   padding: 0.4rem;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(70dvh, 100%);
+  overflow-y: auto;
 }
 
 .more-item {
@@ -253,7 +328,14 @@ h1, h2, p { overflow-wrap: break-word; }
   min-width: 0;
 }
 
-.more-item small { color: var(--ibega-muted); font-size: 0.75rem; }
+.more-item strong {
+  font-size: clamp(1rem, 0.9rem + 0.4vw, 1.15rem);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  padding-bottom: 0.08em;
+}
+.more-item small { color: var(--ibega-muted); font-size: 0.75rem; font-family: Inter, "Segoe UI", sans-serif; font-weight: 400; text-transform: none; letter-spacing: 0; }
 
 .stack, .split-one, .split-two { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 
@@ -261,15 +343,16 @@ h1, h2, p { overflow-wrap: break-word; }
   background: var(--ibega-dark);
   border: 1px solid var(--line);
   min-width: 0;
+  max-width: 100%;
 }
 
 .panel, .dropzone { padding: 0.85rem 1rem 1rem; }
 
 .kicker {
   margin: 0 0 0.4rem;
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.16em;
+  font-size: clamp(0.68rem, 0.62rem + 0.25vw, 0.78rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ibega-muted);
 }
@@ -456,10 +539,10 @@ h1, h2, p { overflow-wrap: break-word; }
   cursor: pointer;
 }
 
-.disclosure-copy { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-.disclosure-title { font-weight: 650; }
+.disclosure-copy { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1 1 12rem; }
+.disclosure-title { font-weight: 700; font-size: clamp(0.95rem, 0.88rem + 0.3vw, 1.05rem); }
 .disclosure-summary { color: var(--ibega-muted); font-size: 0.82rem; }
-.disclosure-meta { display: flex; align-items: center; gap: 0.6rem; flex: 0 0 auto; }
+.disclosure-meta { display: flex; align-items: center; gap: 0.6rem; flex: 0 0 auto; margin-left: auto; }
 .badge {
   font-size: 0.68rem;
   font-weight: 700;
@@ -484,7 +567,7 @@ h1, h2, p { overflow-wrap: break-word; }
   border-bottom: 1px solid var(--line);
 }
 .log-main { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
-.log time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.log time { font-variant-numeric: tabular-nums; white-space: normal; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem; }
 
@@ -510,9 +593,14 @@ button:focus-visible {
   width: 100%;
   background: var(--ibega-red);
   color: var(--ibega-white);
+  font-family: "IBEGA Type", Inter, "Segoe UI", sans-serif;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: clamp(0.78rem, 0.7rem + 0.45vw, 0.95rem);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  white-space: normal;
+  line-height: 1.2;
+  padding: 0.7rem 0.6rem;
 }
 
 .primary.inline, .secondary.inline { width: auto; }
@@ -627,12 +715,15 @@ label {
   text-transform: uppercase;
 }
 
-input {
+input,
+textarea {
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: #000;
   border-radius: 0;
   padding: 0.8rem 0.85rem;
   font-size: 1rem;
+  font-family: Inter, "Segoe UI", sans-serif;
+  font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 500;
@@ -640,6 +731,12 @@ input {
   width: 100%;
   max-width: 100%;
   min-width: 0;
+}
+
+textarea {
+  resize: vertical;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 input:focus {
@@ -695,8 +792,12 @@ input:focus {
 .legal-brand {
   margin: 0;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: clamp(0.95rem, 0.82rem + 0.8vw, 1.15rem);
+  letter-spacing: 0.04em;
   text-transform: uppercase;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.2;
 }
 .seal {
   margin-top: 1rem;
@@ -838,9 +939,10 @@ input:focus {
 
 .login-shell h1 {
   margin: 0 0 0.6rem;
-  font-size: 0.92rem;
-  font-weight: 650;
-  letter-spacing: 0.18em;
+  font-family: "IBEGA Type", Inter, "Segoe UI", sans-serif;
+  font-size: clamp(0.78rem, 0.7rem + 0.4vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
 }
@@ -922,7 +1024,7 @@ input:focus {
     overflow: auto;
   }
   .kronos-content { grid-column: 2; grid-row: 2; padding: 0.25rem 0.5rem 0.75rem; }
-  .content-head h1 { font-size: 1.75rem; }
+  .content-head h1 { font-size: clamp(1.45rem, 1.1rem + 1.2vw, 1.85rem); }
   .nav-group {
     margin: 0;
     padding: 0.5rem 0.75rem 0.25rem;
@@ -1038,27 +1140,59 @@ html.scale-200 .kronos-app[data-compact="true"] .kv-value {
   width: 100%;
 }
 
-html.scale-200 .disclosure-toggle {
+html.scale-200 .disclosure-toggle,
+.kronos-app[data-compact="true"] .disclosure-toggle {
   flex-wrap: wrap;
   align-items: flex-start;
 }
 
-html.scale-200 .disclosure-copy {
+html.scale-200 .disclosure-copy,
+.kronos-app[data-compact="true"] .disclosure-copy {
   flex: 1 1 100%;
+  width: 100%;
 }
 
-html.scale-200 .disclosure-summary {
+html.scale-200 .disclosure-summary,
+.kronos-app[data-compact="true"] .disclosure-summary {
   white-space: normal;
 }
 
-html.scale-200 .disclosure-meta {
+html.scale-200 .disclosure-meta,
+.kronos-app[data-compact="true"] .disclosure-meta {
   width: 100%;
   justify-content: flex-end;
+  margin-left: 0;
+}
+
+html.scale-200 .badge {
+  white-space: normal;
 }
 
 html.scale-200 .kronos-app[data-compact="true"] .nav-btn span {
-  font-size: 12px;
+  font-family: Inter, "Segoe UI", sans-serif;
+  font-size: clamp(10px, 2.6vw, 12px);
   line-height: 1.1;
+  letter-spacing: 0;
+}
+
+html.scale-200 .content-head h1 {
+  font-size: clamp(0.9rem, 0.7rem + 1.6vw, 1.2rem);
+}
+
+html.scale-200 .kronos-app[data-compact="true"] .content-head h1 {
+  font-size: clamp(0.78rem, 0.55rem + 2.2vw, 1.15rem);
+}
+
+html.scale-200 .kronos-app[data-compact="true"] .disclosure-title,
+html.scale-200 .kronos-app[data-compact="true"] h2,
+html.scale-200 .kronos-app[data-compact="true"] h3,
+html.scale-200 .kronos-app[data-compact="true"] .legal-brand {
+  font-size: clamp(0.68rem, 0.5rem + 1.6vw, 0.95rem);
+}
+
+html.scale-200 .primary {
+  font-size: clamp(0.72rem, 3.2vw, 0.88rem);
+  letter-spacing: 0.02em;
 }
 
 .kronos-app[data-compact="true"] .clock {
@@ -1096,6 +1230,15 @@ html.scale-200 .kronos-app[data-compact="true"] .clock {
 .kronos-app[data-compact="true"] .example-tag { display: none; }
 
 .kronos-app[data-compact="true"] .kronos-nav { display: none; }
+
+.kronos-app[data-more="true"] .kronos-content {
+  display: none;
+}
+
+.kronos-app[data-more="true"] .more-sheet {
+  flex: 1 1 auto;
+  max-height: none;
+}
 
 .kronos-app[data-compact="false"] .kronos-tabbar,
 .kronos-app[data-compact="false"] .more-sheet { display: none; }

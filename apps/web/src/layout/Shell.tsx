@@ -53,16 +53,22 @@ function isCompactLayout() {
   return window.innerWidth < 768;
 }
 
+function clipEdge(content: HTMLElement) {
+  const rect = content.getBoundingClientRect();
+  const style = getComputedStyle(content);
+  return rect.bottom - Number.parseFloat(style.borderBottomWidth || "0");
+}
+
 function unsafeClipTarget(content: HTMLElement, edge: number) {
-  const glyphPad = 4;
-  const gap = 8;
+  const glyphPad = 10;
+  const gap = 6;
   let target = edge;
 
   const hideIfUnsafe = (rect: DOMRect, text: boolean) => {
     if (rect.height < 2 || rect.width < 2) return;
     if (rect.top >= edge - 0.5) return;
-    const unsafe = text ? rect.bottom + glyphPad > edge : rect.bottom > edge - 0.5;
-    if (unsafe) target = Math.min(target, rect.top - gap);
+    const unsafe = text ? rect.bottom + glyphPad > edge : rect.bottom > edge - 1;
+    if (unsafe) target = Math.min(target, Math.max(0, rect.top - gap));
   };
 
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
@@ -75,27 +81,54 @@ function unsafeClipTarget(content: HTMLElement, edge: number) {
     }
     node = walker.nextNode();
   }
-  for (const element of content.querySelectorAll("button, input, img, svg, .dropzone")) {
-    hideIfUnsafe(element.getBoundingClientRect(), false);
+  for (const element of content.querySelectorAll(
+    "button, input, textarea, img, svg, .badge, .dropzone, h1, h2, h3, .kicker, .disclosure-title, .kv-label, .kv-value",
+  )) {
+    hideIfUnsafe(element.getBoundingClientRect(), true);
   }
   return target;
 }
 
-function snapClipToWholeLines(content: HTMLElement) {
-  content.style.marginBottom = "0px";
-  void content.offsetHeight;
-  let cut = 0;
-  for (let pass = 0; pass < 6; pass += 1) {
-    const edge = content.getBoundingClientRect().bottom;
+function snapClipToWholeLines(content: HTMLElement, reset: boolean) {
+  if (reset) {
+    content.style.marginBottom = "0px";
+    void content.offsetHeight;
+  }
+  let cut = Number.parseFloat(content.style.marginBottom) || 0;
+  const minVisible = 140;
+  for (let pass = 0; pass < 8; pass += 1) {
+    const edge = clipEdge(content);
     const extra = Math.ceil(edge - unsafeClipTarget(content, edge));
     if (extra <= 0) return;
-    if (cut + extra > content.clientHeight - 180) {
-      content.style.marginBottom = cut > 0 ? `${cut}px` : "0px";
-      return;
-    }
+    if (content.clientHeight - extra < minVisible) return;
     cut += extra;
     content.style.marginBottom = `${cut}px`;
     void content.offsetHeight;
+  }
+}
+
+function snapSheetToWholeItems(sheet: HTMLElement, reset: boolean) {
+  if (reset) {
+    sheet.style.marginBottom = "0px";
+    void sheet.offsetHeight;
+  }
+  let cut = Number.parseFloat(sheet.style.marginBottom) || 0;
+  for (let pass = 0; pass < 4; pass += 1) {
+    const edge = sheet.getBoundingClientRect().bottom;
+    let target = edge;
+    for (const element of sheet.querySelectorAll(".more-item strong, .more-item small")) {
+      const rect = element.getBoundingClientRect();
+      if (rect.height < 2 || rect.width < 2) continue;
+      if (rect.top < edge - 0.5 && rect.bottom + 10 > edge) {
+        target = Math.min(target, Math.max(0, rect.top - 6));
+      }
+    }
+    const extra = Math.ceil(edge - target);
+    if (extra <= 0) return;
+    if (sheet.clientHeight - extra < 160) return;
+    cut += extra;
+    sheet.style.marginBottom = `${cut}px`;
+    void sheet.offsetHeight;
   }
 }
 
@@ -128,6 +161,7 @@ export function Shell({
   const [compact, setCompact] = useState(() => isCompactLayout());
   const [session, setSession] = useState<SessionDto | null>(null);
   const contentRef = useRef<HTMLElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const legal = screen === "exportar";
 
   useEffect(() => {
@@ -148,27 +182,49 @@ export function Shell({
     const content = contentRef.current;
     if (!content) return;
     let frame = 0;
-    const run = () => {
+    const run = (reset: boolean) => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => snapClipToWholeLines(content));
+      frame = requestAnimationFrame(() => snapClipToWholeLines(content, reset));
     };
-    run();
-    void document.fonts?.ready.then(run);
-    content.addEventListener("scroll", run, { passive: true });
-    window.addEventListener("resize", run);
-    const observer = new MutationObserver(run);
-    observer.observe(content, { childList: true, subtree: true, characterData: true });
-    const scaleObserver = new MutationObserver(run);
+    const rerun = () => run(true);
+    rerun();
+    void document.fonts?.ready.then(rerun);
+    content.addEventListener("scroll", rerun, { passive: true });
+    window.addEventListener("resize", rerun);
+    const observer = new MutationObserver(rerun);
+    observer.observe(content, { childList: true, subtree: true });
+    const scaleObserver = new MutationObserver(rerun);
     scaleObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {
       cancelAnimationFrame(frame);
-      content.removeEventListener("scroll", run);
-      window.removeEventListener("resize", run);
+      content.removeEventListener("scroll", rerun);
+      window.removeEventListener("resize", rerun);
       observer.disconnect();
       scaleObserver.disconnect();
       content.style.marginBottom = "0px";
     };
   }, [compact, screen, moreOpen, session]);
+
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet || !moreOpen) return;
+    let frame = 0;
+    const run = (reset: boolean) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => snapSheetToWholeItems(sheet, reset));
+    };
+    const rerun = () => run(true);
+    rerun();
+    void document.fonts?.ready.then(rerun);
+    sheet.addEventListener("scroll", rerun, { passive: true });
+    window.addEventListener("resize", rerun);
+    return () => {
+      cancelAnimationFrame(frame);
+      sheet.removeEventListener("scroll", rerun);
+      window.removeEventListener("resize", rerun);
+      sheet.style.marginBottom = "0px";
+    };
+  }, [moreOpen, compact]);
 
   function go(next: ScreenId) {
     setScreen(next);
@@ -204,6 +260,7 @@ export function Shell({
       className={`kronos-app${legal ? " legal" : ""}`}
       data-screen={screen}
       data-compact={compact ? "true" : "false"}
+      data-more={moreOpen ? "true" : "false"}
     >
       <header className="kronos-header">
         <div className="header-brand">
@@ -262,7 +319,7 @@ export function Shell({
       </main>
 
       {compact && moreOpen ? (
-        <div className="more-sheet" role="dialog" aria-label="Más opciones">
+        <div className="more-sheet" role="dialog" aria-label="Más opciones" ref={sheetRef}>
           {MORE.map((item) => (
             <button
               key={item.id}

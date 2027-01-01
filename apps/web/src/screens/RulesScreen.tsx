@@ -125,7 +125,12 @@ export function RulesScreen({
           </label>
           <label>
             Origen
-            <input value={origen} onChange={(event) => setOrigen(event.target.value)} required />
+            <textarea
+              value={origen}
+              onChange={(event) => setOrigen(event.target.value)}
+              rows={3}
+              required
+            />
           </label>
           {error ? (
             <p className="banner bad" role="alert">

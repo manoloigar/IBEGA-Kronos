@@ -26,11 +26,11 @@ export function LoginScreen({ onToken }: { onToken: (token: string) => void }) {
   }
 
   return (
-    <main className="shell shell-center">
+    <main className="login-shell">
       <Brand />
       <h1 className="title">Registro de jornada</h1>
       <p className="lede">Se registra la hora real de este dispositivo.</p>
-      <form className="card" onSubmit={onSubmit}>
+      <form className="panel" onSubmit={onSubmit}>
         <label>
           Código de empleado
           <input

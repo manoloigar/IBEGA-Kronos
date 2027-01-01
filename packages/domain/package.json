@@ -12,15 +12,22 @@
     "./hash": {
       "types": "./dist/hash.d.ts",
       "default": "./dist/hash.js"
+    },
+    "./rules": {
+      "types": "./dist/rules.d.ts",
+      "default": "./dist/rules.js"
     }
   },
   "typesVersions": {
     "*": {
-      "hash": ["dist/hash.d.ts"]
+      "hash": ["dist/hash.d.ts"],
+      "rules": ["dist/rules.d.ts"]
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "lint": "tsc -p tsconfig.json --noEmit --pretty false"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

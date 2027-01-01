@@ -23,6 +23,7 @@ import {
   GENESIS_HASH,
   agreementContentHash,
   eventHash,
+  verifyEventChain,
 } from "@kronos/domain/hash";
 import { PoolClient } from "pg";
 import { DatabaseService } from "../database/database.service";
@@ -360,20 +361,19 @@ export class EventsService {
   }
 
   private chainIntact(relationId: string, rows: EventRow[]): boolean {
-    let prev = GENESIS_HASH;
-    for (const row of rows) {
-      if (row.prev_hash !== prev) return false;
-      const expected = eventHash({
+    const check = verifyEventChain(
+      relationId,
+      rows.map((row) => ({
         relationId,
         type: row.event_type,
         deviceTimeIso: row.device_time_iso,
         serverTimeIso: row.server_time_iso,
         eventId: row.id,
-        prevHash: prev,
-      });
-      if (expected !== row.hash) return false;
-      prev = row.hash;
-    }
+        prevHash: row.prev_hash,
+        hash: row.hash,
+      })),
+    );
+    if (!check.intact) return false;
     try {
       stateFromEvents(rows.map((row) => row.event_type));
     } catch {

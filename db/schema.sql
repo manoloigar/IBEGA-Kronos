@@ -103,3 +103,28 @@ CREATE TRIGGER audit_log_append_only
   BEFORE UPDATE OR DELETE ON audit_log
   FOR EACH ROW
   EXECUTE FUNCTION kronos_reject_mutation();
+
+CREATE TABLE IF NOT EXISTS lft_rule_versions (
+  id uuid PRIMARY KEY,
+  company_id uuid REFERENCES companies (id),
+  version integer NOT NULL,
+  vigente_desde date NOT NULL,
+  origen text NOT NULL,
+  payload jsonb NOT NULL,
+  published_at timestamptz NOT NULL DEFAULT now(),
+  published_by uuid,
+  UNIQUE (company_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS lft_rule_versions_vigencia
+  ON lft_rule_versions (company_id, vigente_desde DESC, version DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS lft_rule_versions_legal_version
+  ON lft_rule_versions (version)
+  WHERE company_id IS NULL;
+
+DROP TRIGGER IF EXISTS lft_rule_versions_append_only ON lft_rule_versions;
+CREATE TRIGGER lft_rule_versions_append_only
+  BEFORE UPDATE OR DELETE ON lft_rule_versions
+  FOR EACH ROW
+  EXECUTE FUNCTION kronos_reject_mutation();

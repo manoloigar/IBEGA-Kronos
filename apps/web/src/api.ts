@@ -1,6 +1,9 @@
 import {
   AGREEMENT_TEXT,
   AGREEMENT_VERSION,
+  JornadaResumenDto,
+  LftRuleDto,
+  LftRulePayload,
   SessionDto,
   TimeEventDto,
 } from "@kronos/domain";
@@ -93,6 +96,35 @@ export async function postEvent(
     body: JSON.stringify({ ...input, deviceLabel: deviceLabel() }),
   });
   return (await parse(response)) as TimeEventDto;
+}
+
+export async function fetchJornada(token: string): Promise<JornadaResumenDto> {
+  const response = await fetch("/api/jornada/resumen", {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return (await parse(response)) as JornadaResumenDto;
+}
+
+export async function fetchRules(token: string): Promise<LftRuleDto[]> {
+  const response = await fetch("/api/rules", {
+    headers: { authorization: `Bearer ${token}` },
+  });
+  return (await parse(response)) as LftRuleDto[];
+}
+
+export async function publishRule(
+  token: string,
+  input: { vigenteDesde: string; origen: string; payload: LftRulePayload },
+): Promise<LftRuleDto> {
+  const response = await fetch("/api/rules", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  return (await parse(response)) as LftRuleDto;
 }
 
 export async function acceptAgreement(token: string) {

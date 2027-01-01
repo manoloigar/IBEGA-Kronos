@@ -5,6 +5,8 @@ import {
   formatDuration,
   nextState,
   stateFromEvents,
+  startOfZonedDay,
+  summarizeCivilDay,
   summarizeShift,
   zonedDay,
 } from "./index";
@@ -26,6 +28,21 @@ describe("jornada", () => {
     assert.equal(summary.ordinaryMs, 8 * HOUR);
     assert.equal(summary.extraMs, HOUR);
     assert.equal(summary.open, false);
+  });
+
+  it("nunca recorta el total real aunque se pase de 12 h", () => {
+    const summary = summarizeShift(
+      [
+        { type: "entrada", at: 0 },
+        { type: "salida", at: 13 * HOUR },
+      ],
+      "diurna",
+      false,
+      13 * HOUR,
+    );
+    assert.equal(summary.workMs, 13 * HOUR);
+    assert.equal(summary.ordinaryMs, 8 * HOUR);
+    assert.equal(summary.extraMs, 5 * HOUR);
   });
 
   it("descuenta el descanso solo cuando no es tiempo efectivo", () => {
@@ -70,6 +87,25 @@ describe("jornada", () => {
       folioFromId("1042abcd-1111-4111-8111-111111111111"),
       "EVT-1042ABCD",
     );
+  });
+
+  it("reparte un turno nocturno entre los dos días civiles sin perder tiempo", () => {
+    const zone = "America/Mexico_City";
+    const entrada = Date.parse("2027-01-02T04:00:00.000Z"); // 22:00 CST del 1 de enero
+    const salida = Date.parse("2027-01-02T12:00:00.000Z"); // 06:00 CST del 2 de enero
+    const events = [
+      { type: "entrada" as const, at: entrada },
+      { type: "salida" as const, at: salida },
+    ];
+    const first = summarizeCivilDay(events, "2027-01-01", zone, "nocturna", false, salida);
+    const second = summarizeCivilDay(events, "2027-01-02", zone, "nocturna", false, salida);
+    assert.equal(startOfZonedDay("2027-01-01", zone), Date.parse("2027-01-01T06:00:00.000Z"));
+    assert.equal(first.workMs, 2 * HOUR);
+    assert.equal(second.workMs, 6 * HOUR);
+    assert.equal(first.workMs + second.workMs, 8 * HOUR);
+    assert.equal(first.entradaAt, entrada);
+    assert.equal(second.salidaAt, salida);
+    assert.equal(first.open, false);
   });
 
   it("usa el día civil de la zona del centro de trabajo", () => {

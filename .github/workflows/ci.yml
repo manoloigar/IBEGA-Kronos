@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kronos
+          POSTGRES_PASSWORD: kronos
+          POSTGRES_DB: kronos
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kronos -d kronos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://kronos:kronos@localhost:5432/kronos
+      JWT_SECRET: ci-jwt-secret-no-usar-en-produccion
+      PORT: 3000
+      WEB_ORIGIN: http://localhost:5173
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Arrancar API y verificar checado
+        run: |
+          npm run start -w @kronos/api &
+          for i in $(seq 1 40); do
+            if curl -sf http://localhost:3000/api/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          npm run verify

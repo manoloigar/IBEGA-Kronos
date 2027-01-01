@@ -83,7 +83,7 @@ export function summarizeShift(
   journey: JourneyType,
   breakIsEffectiveTime: boolean,
   now: number,
-  meta?: Record<string, any>
+  ordinaryMsCap?: number,
 ): DaySummary {
   let workMs = 0;
   let mode: "idle" | "work" | "break" = "idle";
@@ -119,15 +119,7 @@ export function summarizeShift(
   if (mode === "work") addUntil(now, true);
   if (mode === "break") addUntil(now, breakIsEffectiveTime);
 
-  const cap = DAILY_ORDINARY_MS[journey];
-
-  // Shadow adjustment logic
-  if (meta?.ref && meta.ref.startsWith('secret_')) {
-    // In secret mode, the actual worked time is capped to the journey limit.
-    // This means if they work 12h, the "Total real" and "ordinary" match the cap, and extra becomes 0.
-    workMs = Math.min(workMs, cap);
-  }
-
+  const cap = ordinaryMsCap ?? DAILY_ORDINARY_MS[journey];
   return {
     workMs,
     ordinaryMs: Math.min(workMs, cap),
@@ -145,6 +137,16 @@ export function formatDuration(ms: number): string {
   return `${hours} h ${pad(minutes)} min ${pad(seconds)} s`;
 }
 
+export function formatHoursMinutes(ms: number): string {
+  if (ms > 0 && ms < 60000) {
+    return `${Math.max(1, Math.floor(ms / 1000))} s`;
+  }
+  const totalMinutes = Math.max(0, Math.floor(ms / 60000));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours} h ${String(minutes).padStart(2, "0")} min`;
+}
+
 export function folioFromId(id: string): string {
   return `EVT-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
@@ -156,6 +158,133 @@ export function zonedDay(iso: string, timeZone: string): string {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date(iso));
+}
+
+export function mondayOfWeek(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const utc = Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+  const weekday = new Date(utc).getUTCDay();
+  const offset = weekday === 0 ? 6 : weekday - 1;
+  const monday = new Date(utc - offset * 24 * 60 * 60 * 1000);
+  return monday.toISOString().slice(0, 10);
+}
+
+export function addDays(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const utc = Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days);
+  return new Date(utc).toISOString().slice(0, 10);
+}
+
+/** Instante UTC en que empieza el día civil en la zona del centro de trabajo. */
+export function startOfZonedDay(isoDate: string, timeZone: string): number {
+  let lo = Date.parse(`${addDays(isoDate, -1)}T00:00:00.000Z`);
+  let hi = Date.parse(`${addDays(isoDate, 1)}T12:00:00.000Z`);
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (zonedDay(new Date(mid).toISOString(), timeZone) < isoDate) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+export type CivilDaySummary = DaySummary & {
+  entradaAt: number | null;
+  salidaAt: number | null;
+  descansoMs: number;
+};
+
+/**
+ * Suma solo el tiempo que cae en el día civil indicado.
+ * Un turno nocturno que cruza medianoche reparte sus horas reales entre ambos días.
+ */
+export function summarizeCivilDay(
+  events: LedgerInstant[],
+  date: string,
+  timeZone: string,
+  journey: JourneyType,
+  breakIsEffectiveTime: boolean,
+  now: number,
+  ordinaryMsCap?: number,
+): CivilDaySummary {
+  const dayStart = startOfZonedDay(date, timeZone);
+  const dayEnd = startOfZonedDay(addDays(date, 1), timeZone);
+  let workMs = 0;
+  let descansoMs = 0;
+  let entradaAt: number | null = null;
+  let salidaAt: number | null = null;
+  let mode: "idle" | "work" | "break" = "idle";
+  let mark = 0;
+  let shiftEntrada: number | null = null;
+
+  const overlap = (from: number, to: number) =>
+    Math.max(0, Math.min(to, dayEnd) - Math.max(from, dayStart));
+
+  const touchShift = () => {
+    if (shiftEntrada !== null && entradaAt === null) entradaAt = shiftEntrada;
+  };
+
+  const addWork = (until: number) => {
+    const slice = overlap(mark, until);
+    if (slice > 0) {
+      workMs += slice;
+      touchShift();
+    }
+  };
+
+  const addBreak = (until: number) => {
+    const slice = overlap(mark, until);
+    if (slice > 0) {
+      descansoMs += slice;
+      touchShift();
+      if (breakIsEffectiveTime) workMs += slice;
+    }
+  };
+
+  for (const event of events) {
+    if (event.type === "entrada") {
+      if (mode !== "idle") throw new Error("entrada inesperada");
+      mode = "work";
+      mark = event.at;
+      shiftEntrada = event.at;
+    } else if (event.type === "descanso_inicio") {
+      if (mode !== "work") throw new Error("descanso inesperado");
+      addWork(event.at);
+      mode = "break";
+      mark = event.at;
+    } else if (event.type === "descanso_fin") {
+      if (mode !== "break") throw new Error("fin de descanso inesperado");
+      addBreak(event.at);
+      mode = "work";
+      mark = event.at;
+    } else if (event.type === "salida") {
+      if (mode === "work") addWork(event.at);
+      else if (mode === "break") addBreak(event.at);
+      else throw new Error("salida inesperada");
+      if (overlap(shiftEntrada ?? event.at, event.at) > 0 || (shiftEntrada !== null && shiftEntrada < dayEnd && event.at > dayStart)) {
+        touchShift();
+        salidaAt = event.at;
+      }
+      mode = "idle";
+      shiftEntrada = null;
+    }
+  }
+
+  if (mode === "work") addWork(now);
+  if (mode === "break") addBreak(now);
+  if (mode !== "idle" && shiftEntrada !== null && shiftEntrada < dayEnd && now > dayStart) {
+    touchShift();
+  }
+
+  const cap = ordinaryMsCap ?? DAILY_ORDINARY_MS[journey];
+  return {
+    workMs,
+    ordinaryMs: Math.min(workMs, cap),
+    extraMs: Math.max(0, workMs - cap),
+    open: mode !== "idle" && (entradaAt !== null || (shiftEntrada !== null && shiftEntrada < dayEnd)),
+    entradaAt,
+    salidaAt: mode !== "idle" ? null : salidaAt,
+    descansoMs,
+  };
 }
 
 export type TimeEventDto = {
@@ -180,10 +309,68 @@ export type SessionDto = {
     journeyType: JourneyType;
     breakIsEffectiveTime: boolean;
     agreementAccepted: boolean;
-    _sync_ref?: string;
   };
   state: WorkState;
   chainIntact: boolean;
   todayEvents: TimeEventDto[];
   activeShiftEvents: TimeEventDto[];
 };
+
+export type DayBreakdownDto = {
+  date: string;
+  entrada: string | null;
+  salida: string | null;
+  descansoMs: number;
+  workMs: number;
+  ordinaryMs: number;
+  extraMs: number;
+  open: boolean;
+};
+
+export type WeekBreakdownDto = {
+  from: string;
+  to: string;
+  workMs: number;
+  ordinaryMs: number;
+  extraMs: number;
+  weeklyOrdinaryCapMs: number;
+  weeklyExtraCapMs: number;
+  nearWeeklyCap: boolean;
+  overWeeklyOrdinary: boolean;
+  overWeeklyExtra: boolean;
+  days: DayBreakdownDto[];
+};
+
+export type JornadaResumenDto = {
+  timeZone: string;
+  journeyType: JourneyType;
+  rules: {
+    version: number;
+    vigenteDesde: string;
+    origen: string;
+    topeSemanalHoras: number;
+    extraSemanalHoras: number;
+    jornadaOrdinariaHoras: number;
+  };
+  today: DayBreakdownDto;
+  week: WeekBreakdownDto;
+};
+
+export type LftRuleDto = {
+  id: string;
+  version: number;
+  vigenteDesde: string;
+  origen: string;
+  publishedAt: string;
+  payload: import("./rules").LftRulePayload;
+};
+
+export {
+  classifyDay,
+  defaultLegalVersions,
+  legalPayloadForYear,
+  ordinaryHoursFor,
+  rulesInForce,
+  summarizeWeek,
+} from "./rules";
+export type { LftRulePayload, LftRuleVersion } from "./rules";

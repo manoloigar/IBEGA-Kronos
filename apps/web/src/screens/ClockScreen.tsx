@@ -3,18 +3,20 @@ import {
   AGREEMENT_VERSION,
   EventType,
   JourneyType,
+  JornadaResumenDto,
   SessionDto,
   TimeEventDto,
   WorkState,
-  formatDuration,
+  formatHoursMinutes,
   nextState,
   summarizeShift,
   zonedDay,
 } from "@kronos/domain";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, acceptAgreement, fetchSession } from "../api";
-import { Brand } from "../Brand";
+import { ApiError, acceptAgreement, fetchJornada, fetchSession } from "../api";
+import { formatDay, formatWhen, zoneName } from "../format";
 import { OutboxItem, enqueue, flushOutbox, listOutbox, removeOutbox } from "../queue";
+import { Card, Disclosure, Kpi, Notice, Row } from "../ui";
 
 const stateLabel: Record<WorkState, string> = {
   fuera: "Fuera de jornada",
@@ -49,36 +51,6 @@ type ShownEvent = {
   skewMs?: number;
 };
 
-function formatWhen(iso: string, timeZone: string, withZone = false) {
-  return new Intl.DateTimeFormat("es-MX", {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-    ...(withZone ? { timeZoneName: "short" as const } : {}),
-  }).format(new Date(iso));
-}
-
-function zoneName(date: Date, timeZone: string) {
-  return (
-    new Intl.DateTimeFormat("es-MX", { timeZone, timeZoneName: "short" })
-      .formatToParts(date)
-      .find((part) => part.type === "timeZoneName")?.value ?? timeZone
-  );
-}
-
-function formatDay(iso: string, timeZone: string) {
-  const text = new Intl.DateTimeFormat("es-MX", {
-    timeZone,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(iso));
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 function applyPending(state: WorkState, outbox: OutboxItem[]) {
   let current = state;
   const applied: OutboxItem[] = [];
@@ -95,27 +67,40 @@ function applyPending(state: WorkState, outbox: OutboxItem[]) {
 export function ClockScreen({
   token,
   onLogout,
+  onNavigate,
+  compact,
 }: {
   token: string;
   onLogout: () => void;
+  onNavigate: (screen: "incidencias") => void;
+  compact: boolean;
 }) {
   const [session, setSession] = useState<SessionDto | null>(null);
+  const [jornada, setJornada] = useState<JornadaResumenDto | null>(null);
   const [outbox, setOutbox] = useState<OutboxItem[]>([]);
   const [online, setOnline] = useState(navigator.onLine);
   const [now, setNow] = useState(() => new Date());
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [showAgreement, setShowAgreement] = useState(false);
+  const [openHist, setOpenHist] = useState(!compact);
+  const [openInc, setOpenInc] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
 
   async function reload() {
-    const [nextSession, queued] = await Promise.all([
+    const [nextSession, queued, resumen] = await Promise.all([
       fetchSession(token),
       listOutbox(),
+      fetchJornada(token).catch(() => null),
     ]);
     setSession(nextSession);
     setOutbox(queued);
+    if (resumen) setJornada(resumen);
   }
+
+  useEffect(() => {
+    setOpenHist(!compact);
+  }, [compact]);
 
   useEffect(() => {
     let cancelled = false;
@@ -204,7 +189,6 @@ export function ClockScreen({
         session.relation.journeyType,
         session.relation.breakIsEffectiveTime,
         now.getTime(),
-        { ref: session.relation._sync_ref }
       );
     } catch {
       summary = null;
@@ -257,15 +241,14 @@ export function ClockScreen({
 
   if (!session || !view) {
     return (
-      <main className="shell shell-center">
-        <Brand />
-        <p className="lede">Cargando registro…</p>
+      <div className="loading-block">
+        <p>Cargando registro…</p>
         {error ? (
           <p className="banner bad" role="alert">
             {error}
           </p>
         ) : null}
-      </main>
+      </div>
     );
   }
 
@@ -276,140 +259,208 @@ export function ClockScreen({
         ? { type: "salida", label: "Registrar salida" }
         : { type: "descanso_fin", label: "Terminar descanso" };
 
+  const weekOrdinary = jornada
+    ? `${formatHoursMinutes(jornada.week.ordinaryMs)} de ${jornada.rules.topeSemanalHoras} h`
+    : "Sin acumulado todavía";
+  const weekExtra = jornada
+    ? `${formatHoursMinutes(jornada.week.extraMs)} de ${jornada.rules.extraSemanalHoras} h`
+    : "Sin extra todavía";
+
   return (
-    <main className="shell">
-      <header className="mast">
-        <Brand compact />
-        <button className="text" type="button" onClick={onLogout}>
-          Salir
-        </button>
-      </header>
-      <p className={online ? "status" : "status offline"}>
-        <span>
-          {online ? (outbox.length ? "Pendiente de sincronizar" : "En línea") : "Sin conexión"}
-        </span>
-      </p>
-      {!online ? <p className="status-note">El checado se guarda en este dispositivo.</p> : null}
-      <h1 className="person">{session.person.fullName}</h1>
-      <p className="meta">{formatDay(now.toISOString(), session.workplace.timeZone)}</p>
-      <p className="clock">{formatWhen(now.toISOString(), session.workplace.timeZone)}</p>
-      <p className="meta">
-        {journeyLabel[session.relation.journeyType]} · {zoneName(now, session.workplace.timeZone)}
-      </p>
-
-      {!session.relation.agreementAccepted ? (
-        <div className="notice">
-          <p>Falta aceptar el acuerdo de registro. Puedes checar.</p>
-          <button className="link" type="button" onClick={() => setShowAgreement(true)}>
-            Leer y aceptar
-          </button>
+    <div className={compact ? "split-one" : "split-two"}>
+      <div className="stack">
+        {!online ? (
+          <Notice>Sin conexión · el checado se guardará en este dispositivo y se sincronizará.</Notice>
+        ) : null}
+        <div className={compact ? "hero center" : "hero"}>
+          <p className={online ? "status" : "status offline"}>
+            {online ? (outbox.length ? "Pendiente de sincronizar" : "En línea") : "Sin conexión"}
+          </p>
+          <h2 className="person">{session.person.fullName}</h2>
+          <p className="meta">{formatDay(now.toISOString(), session.workplace.timeZone)}</p>
+          <p className="clock">{formatWhen(now.toISOString(), session.workplace.timeZone)}</p>
+          <p className="meta">
+            {journeyLabel[session.relation.journeyType]} · {zoneName(now, session.workplace.timeZone)}
+          </p>
         </div>
-      ) : null}
-      {!session.chainIntact ? (
-        <p className="banner bad">La cadena de integridad no coincide. Avisa a RH.</p>
-      ) : null}
-      {error ? (
-        <p className="banner bad" role="alert">
-          {error}
-        </p>
-      ) : null}
 
-      <section className="card">
-        <dl>
-          <div>
-            <dt>Estado</dt>
-            <dd>{stateLabel[view.state]}</dd>
-          </div>
-          <div>
-            <dt>Entrada real</dt>
-            <dd>
-              {view.entrada
-                ? formatWhen(view.entrada.serverTime ?? view.entrada.at, session.workplace.timeZone)
-                : "Sin entrada abierta"}
-            </dd>
-          </div>
+        {!session.relation.agreementAccepted ? (
+          <Notice
+            action={
+              <button className="link" type="button" onClick={() => setShowAgreement(true)}>
+                Leer y aceptar
+              </button>
+            }
+          >
+            Falta aceptar el acuerdo de registro. Puedes checar.
+          </Notice>
+        ) : null}
+        {!session.chainIntact ? (
+          <p className="banner bad">La cadena de integridad no coincide. Avisa a RH.</p>
+        ) : null}
+        {error ? (
+          <p className="banner bad" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        <Card>
+          <Row label="Estado" value={stateLabel[view.state]} />
+          <Row
+            label="Entrada real"
+            value={
+              view.entrada
+                ? `${formatWhen(view.entrada.serverTime ?? view.entrada.at, session.workplace.timeZone)} ${zoneName(now, session.workplace.timeZone)}`
+                : "Sin entrada abierta"
+            }
+          />
           {view.latest ? (
-            <div>
-              <dt>Folio</dt>
-              <dd>
-                <span className="folio">{view.latest.folio}</span>
-                {view.latest.pending ? <span className="tag">Pendiente</span> : null}
-                {view.latest.hashShort ? <span className="hash">{view.latest.hashShort}</span> : null}
-              </dd>
-            </div>
+            <Row
+              label="Folio"
+              value={view.latest.folio}
+              sub={view.latest.pending ? "Pendiente de sincronizar" : view.latest.hashShort}
+            />
           ) : null}
-        </dl>
-        {view.summary && view.summary.workMs > 0 ? (
           <div className="hours">
             <p className="hours-label">Total real</p>
             <p className="hours-value">
-              <span>{formatDuration(view.summary.workMs)}</span>
-              {view.summary.open ? <span className="hours-open">en curso</span> : null}
+              <span>{view.summary ? formatHoursMinutes(view.summary.workMs) : "0 h 00 min"}</span>
+              {view.summary?.open ? <span className="hours-open">en curso</span> : null}
             </p>
-            {view.summary.extraMs > 0 ? (
+            {view.summary && view.summary.extraMs > 0 ? (
               <p className="hours-split">
-                <span>{formatDuration(view.summary.ordinaryMs)} ordinarias</span>
-                <span>{formatDuration(view.summary.extraMs)} extra</span>
+                <span>{formatHoursMinutes(view.summary.ordinaryMs)} ordinarias</span>
+                <span>{formatHoursMinutes(view.summary.extraMs)} extra</span>
               </p>
             ) : null}
-            {outbox.some((item) => item.status === "pending") ? (
-              <p className="meta">El desglose usa la hora del dispositivo hasta que sincronice.</p>
+          </div>
+          {view.latest?.clockSkewAlert ? (
+            <p className="banner warn">
+              Desfase de reloj. La hora de referencia es la del servidor:{" "}
+              {formatWhen(view.latest.serverTime ?? view.latest.at, session.workplace.timeZone, true)}.
+            </p>
+          ) : null}
+          <div className="punch-dock">
+            {primary ? (
+              <button className="primary" type="button" disabled={busy} onClick={() => void punch(primary.type)}>
+                {primary.label}
+              </button>
+            ) : null}
+            <p className="hint">Se guardará la hora real de este dispositivo.</p>
+            {view.state === "en_jornada" && session.company.breaksEnabled ? (
+              <>
+                <button className="secondary" type="button" disabled={busy} onClick={() => void punch("descanso_inicio")}>
+                  Iniciar descanso
+                </button>
+                <p className="hint">Opcional · 30 min en jornada continua</p>
+              </>
             ) : null}
           </div>
-        ) : null}
-        {view.latest?.clockSkewAlert ? (
-          <p className="banner warn">
-            Desfase de reloj de {formatDuration(Math.abs(view.latest.skewMs ?? 0))}. La hora de
-            referencia es la del servidor: {formatWhen(view.latest.serverTime ?? view.latest.at, session.workplace.timeZone)}.
-          </p>
-        ) : null}
-        {primary ? (
-          <button className="primary" type="button" disabled={busy} onClick={() => void punch(primary.type)}>
-            {primary.label}
-          </button>
-        ) : null}
-        <p className="hint">Se guardará la hora real de este dispositivo.</p>
-        {view.state === "en_jornada" && session.company.breaksEnabled ? (
-          <>
-            <button className="secondary" type="button" disabled={busy} onClick={() => void punch("descanso_inicio")}>
-              Iniciar descanso
-            </button>
-            <p className="hint">Opcional · 30 min en jornada continua</p>
-          </>
-        ) : null}
-        {session.chainIntact ? <p className="quiet">Integridad del registro verificada.</p> : null}
-      </section>
+          {session.chainIntact ? <p className="quiet">Integridad del registro verificada.</p> : null}
+        </Card>
 
-      <section className="history">
-        <h2 className="section-label">Movimientos</h2>
-        {view.merged.length === 0 ? <p className="empty">Todavía no hay checados hoy.</p> : null}
-        <ul className="log">
-          {view.merged.map((event) => (
-            <li key={event.id}>
-              <span className="log-main">
-                <span>{typeLabel[event.type]}</span>
-                <span className={event.pending ? "tag" : "hash"}>
-                  {event.pending ? "Pendiente" : event.folio}
+        <Notice
+          action={
+            <button className="link" type="button" onClick={() => onNavigate("incidencias")}>
+              Ver incidencia
+            </button>
+          }
+        >
+          1 corrección de ejemplo pendiente de tu firma.
+        </Notice>
+      </div>
+
+      <div className="stack">
+        {!compact ? (
+          <div className="kpi-grid two">
+            <Kpi
+              label="Semana"
+              value={jornada ? formatHoursMinutes(jornada.week.ordinaryMs) : "—"}
+              detail={weekOrdinary}
+              warn={Boolean(jornada?.week.nearWeeklyCap || jornada?.week.overWeeklyOrdinary)}
+            />
+            <Kpi
+              label="Extra semanal"
+              value={jornada ? formatHoursMinutes(jornada.week.extraMs) : "—"}
+              detail={`${weekExtra} · se pagan al doble`}
+              warn={Boolean(jornada?.week.overWeeklyExtra)}
+            />
+          </div>
+        ) : null}
+        <Disclosure
+          title="Historial del día y la semana"
+          summary={`${view.merged.length} movimientos hoy · ${jornada ? formatHoursMinutes(jornada.week.workMs) : "sin acumulado"} en la semana`}
+          open={openHist}
+          onToggle={() => setOpenHist((value) => !value)}
+        >
+          {view.merged.length === 0 ? <p className="empty">Todavía no hay checados hoy.</p> : null}
+          <ul className="log">
+            {view.merged.map((event) => (
+              <li key={event.id}>
+                <span className="log-main">
+                  <span>{typeLabel[event.type]}</span>
+                  <span className={event.pending ? "tag" : "hash"}>
+                    {event.pending ? "Pendiente" : `${event.folio}${event.hashShort ? ` · ${event.hashShort}` : ""}`}
+                  </span>
                 </span>
-              </span>
-              <time dateTime={event.serverTime ?? event.at}>
-                {formatWhen(event.serverTime ?? event.at, session.workplace.timeZone)}
-              </time>
-            </li>
-          ))}
-        </ul>
-        {outbox.filter((item) => item.status === "error").map((item) => (
-          <div className="banner bad" key={item.id}>
-            <p>{item.error}</p>
-            <button className="secondary" type="button" onClick={() => void removeOutbox(item.id).then(() => listOutbox().then(setOutbox))}>
-              Descartar checado local
+                <time dateTime={event.serverTime ?? event.at}>
+                  {formatWhen(event.serverTime ?? event.at, session.workplace.timeZone)}
+                </time>
+              </li>
+            ))}
+          </ul>
+          {jornada ? (
+            <>
+              <Row
+                label="Descanso"
+                value={
+                  jornada.today.descansoMs
+                    ? `${formatHoursMinutes(jornada.today.descansoMs)} · ${session.relation.breakIsEffectiveTime ? "computa (no pudo salir)" : "no computa (pudo salir)"}`
+                    : "Sin descanso registrado"
+                }
+              />
+              <Row
+                label="Semana en curso"
+                value={`${formatHoursMinutes(jornada.week.ordinaryMs)} de ${jornada.rules.topeSemanalHoras} h`}
+              />
+            </>
+          ) : null}
+        </Disclosure>
+        <Disclosure
+          title="Incidencias y correcciones"
+          summary="1 corrección de ejemplo pendiente de firma"
+          badge="1 pendiente"
+          open={openInc}
+          onToggle={() => setOpenInc((value) => !value)}
+        >
+          <p className="example-banner">Datos de ejemplo. El flujo de firmas llega en el siguiente incremento.</p>
+          <Row label="Salida de ejemplo" value="Propuesta 5:45 p.m. · registrada 6:02 p.m." />
+          <Row label="Firma del supervisor" value="Hecha · 10:14 a.m. CST" />
+          <Row label="Tu firma" value="Pendiente" warn />
+          <div className="actions">
+            <button className="secondary" type="button" onClick={() => onNavigate("incidencias")}>
+              Revisar y firmar
             </button>
           </div>
-        ))}
-      </section>
-      <p className="footnote">
-        Las horas que se muestran son las reales. Lo que pasa de la jornada ordinaria se desglosa como tiempo extra.
-      </p>
+        </Disclosure>
+        {outbox
+          .filter((item) => item.status === "error")
+          .map((item) => (
+            <div className="banner bad" key={item.id}>
+              <p>{item.error}</p>
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => void removeOutbox(item.id).then(() => listOutbox().then(setOutbox))}
+              >
+                Descartar checado local
+              </button>
+            </div>
+          ))}
+        <p className="footnote-inline">
+          Las horas que se muestran son las reales. Lo que pasa de la jornada ordinaria se desglosa como tiempo extra.
+        </p>
+      </div>
 
       {showAgreement ? (
         <div className="modal" onMouseDown={() => setShowAgreement(false)}>
@@ -440,7 +491,7 @@ export function ClockScreen({
           </div>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }
 

@@ -9,7 +9,10 @@
     "postinstall": "npm run build -w @kronos/domain",
     "db:up": "node scripts/db-up.mjs",
     "dev": "node scripts/dev.mjs",
-    "test": "npm run build -w @kronos/domain && node --test packages/domain/dist/index.test.js packages/domain/dist/hash.test.js",
+    "lint": "npm run lint -w @kronos/web && npm run lint -w @kronos/api && npm run lint -w @kronos/domain",
+    "typecheck": "npm run typecheck -w @kronos/web && npm run typecheck -w @kronos/api && npm run typecheck -w @kronos/domain",
+    "build": "npm run build -w @kronos/domain && npm run build -w @kronos/api && npm run build -w @kronos/web",
+    "test": "npm run build -w @kronos/domain && node --test packages/domain/dist/index.test.js packages/domain/dist/hash.test.js packages/domain/dist/rules.test.js",
     "verify": "node scripts/verify-punch.mjs"
   },
   "devDependencies": {

@@ -329,11 +329,12 @@ h1, h2, h3,
 }
 
 .more-item strong {
-  font-size: clamp(1rem, 0.9rem + 0.4vw, 1.15rem);
-  letter-spacing: 0.03em;
+  font-size: clamp(0.82rem, 0.7rem + 0.8vw, 1.15rem);
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   line-height: 1.25;
   padding-bottom: 0.08em;
+  max-width: 100%;
 }
 .more-item small { color: var(--ibega-muted); font-size: 0.75rem; font-family: Inter, "Segoe UI", sans-serif; font-weight: 400; text-transform: none; letter-spacing: 0; }
 
@@ -1188,6 +1189,16 @@ html.scale-200 .kronos-app[data-compact="true"] h2,
 html.scale-200 .kronos-app[data-compact="true"] h3,
 html.scale-200 .kronos-app[data-compact="true"] .legal-brand {
   font-size: clamp(0.68rem, 0.5rem + 1.6vw, 0.95rem);
+}
+
+html.scale-200 .kronos-app[data-compact="true"] .more-item {
+  gap: 0.45rem;
+  padding-inline: 0.5rem;
+}
+
+html.scale-200 .kronos-app[data-compact="true"] .more-item strong {
+  font-size: clamp(0.62rem, 0.48rem + 1.5vw, 0.78rem);
+  letter-spacing: 0;
 }
 
 html.scale-200 .primary {

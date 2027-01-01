@@ -11,9 +11,11 @@ function formatVigencia(isoDate: string) {
 export function RulesScreen({
   token,
   onLogout,
+  canPublish,
 }: {
   token: string;
   onLogout: () => void;
+  canPublish: boolean;
 }) {
   const [rules, setRules] = useState<LftRuleDto[]>([]);
   const [error, setError] = useState("");
@@ -95,6 +97,10 @@ export function RulesScreen({
           Publicar no modifica las versiones anteriores. Usa esta acción para un tope interno o para
           cargar una regla nueva cuando cambie la ley.
         </p>
+        {canPublish ? null : (
+          <p className="copy muted">Solo RH puede publicar una versión nueva.</p>
+        )}
+        {canPublish ? (
         <form className="rule-form" onSubmit={(event) => void onPublish(event)}>
           <label>
             Vigente desde
@@ -141,6 +147,7 @@ export function RulesScreen({
             {busy ? "Publicando…" : "Publicar versión"}
           </button>
         </form>
+        ) : null}
       </Card>
     </div>
   );

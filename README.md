@@ -14,12 +14,13 @@ Este corte es un primer incremento revisable, no el producto cerrado. La revisi�
 - Checado de entrada, descanso y salida, con cola local si no hay red
 - Libro `time_events` de solo agregar, con hash SHA-256 encadenado
 - Reglas LFT versionadas con fecha de vigencia (48 h semanales en 2026, 46 h desde el 1 de enero de 2027, hasta 40 h en 2030)
-- Resumen del día y de la semana calculado con las reglas vigentes
+- Resumen del día y de la semana calculado con las reglas vigentes, incluido el extra que pasa del tope semanal
+- Publicación de reglas reservada a RH; los topes inválidos se rechazan
 - Datos de ejemplo marcados en Supervisor, RH, Incidencias, Exportar y Fotos
 
 ## Qué no entra todavía
 
-Correcciones con firma de ambas partes persistidas, autorización real de tiempo extra, banco de horas, exportación PDF/CSV, ancla diaria del hash, roles separados y el módulo de fotos con almacenamiento. Esos puntos quedan listados en el pull request.
+Correcciones con firma de ambas partes persistidas, autorización real de tiempo extra, banco de horas, exportación PDF/CSV, ancla diaria del hash y el módulo de fotos con almacenamiento. Esos puntos quedan listados en el pull request.
 
 ## Stack
 
@@ -47,7 +48,7 @@ npm run dev
 - App: http://localhost:5173
 - API: http://localhost:3000
 
-Persona de ejemplo (solo desarrollo): código `ANA-001`, PIN `1234`.
+Personas de ejemplo (solo desarrollo): `ANA-001` (trabajadora) y `RH-001` (publica reglas). PIN `1234`.
 
 Variables (ver `.env.example`; nunca subas `.env`):
 

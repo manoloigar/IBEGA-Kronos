@@ -47,6 +47,12 @@ const TITLES: Record<ScreenId, string> = {
   fotos: "Módulo de fotos",
 };
 
+function roleLabel(role: string) {
+  if (role === "rh") return "RH";
+  if (role === "supervisor") return "Supervisor";
+  return "Trabajadora";
+}
+
 function isCompactLayout() {
   const scale = new URLSearchParams(window.location.search).get("escala");
   if (scale === "200" && window.innerWidth < 1200) return true;
@@ -251,7 +257,15 @@ export function Shell({
   if (screen === "incidencias") body = <IncidentsScreen compact={compact} />;
   if (screen === "supervisor") body = <SupervisorScreen compact={compact} />;
   if (screen === "rh") body = <HrScreen compact={compact} onNavigate={(next) => go(next)} />;
-  if (screen === "reglas") body = <RulesScreen token={token} onLogout={onLogout} />;
+  if (screen === "reglas") {
+    body = (
+      <RulesScreen
+        token={token}
+        onLogout={onLogout}
+        canPublish={session?.relation.role === "rh"}
+      />
+    );
+  }
   if (screen === "exportar") body = <ExportScreen />;
   if (screen === "fotos") body = <PhotosScreen compact={compact} />;
 
@@ -273,7 +287,7 @@ export function Shell({
                 {session.company.legalName} · {session.workplace.name}
               </span>
               <span className="header-person">
-                {session.person.fullName} · Trabajadora
+                {session.person.fullName} · {roleLabel(session.relation.role)}
               </span>
             </>
           ) : (
